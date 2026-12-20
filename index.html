@@ -30,6 +30,11 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 .tbtn:hover{color:var(--text);border-color:var(--muted)}
 .status.err{color:#ffb3b5}
 
+.avail{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--sell);border-radius:12px;padding:12px 16px;margin-bottom:12px}
+.avail .k{font-size:13px;color:var(--muted)}
+.avail .an{font-size:12px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.avail .av{font-family:var(--mono);font-size:28px;font-weight:600;color:var(--sell);font-variant-numeric:tabular-nums;white-space:nowrap}
+
 .fee{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;color:var(--muted)}
 .fee input{width:72px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);font-family:var(--mono);font-size:14px;font-weight:600;padding:6px 10px;text-align:right}
 
@@ -112,6 +117,7 @@ h1{font-size:22px;margin:0;text-wrap:balance}
   header{margin-bottom:8px}
   h1{font-size:18px}
   .fee{margin-bottom:8px}
+  .avail{padding:8px 12px;margin-bottom:8px}.avail .av{font-size:22px}
   .tiles{grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
   .tile{padding:8px 8px 7px}
   .tile .k{font-size:11px}
@@ -145,7 +151,10 @@ h1{font-size:22px;margin:0;text-wrap:balance}
   <button class="tbtn" type="button" id="refresh">새로고침</button>
 </header>
 
-<div class="fee"><label for="inF">매도 수수료</label><input id="inF" inputmode="decimal" value="0.5"><span>%</span></div>
+<section class="avail" aria-label="매도 가능 수량">
+  <div><div class="k">매도 가능 수량</div><div class="an" id="avA"></div></div>
+  <div class="av" id="avN">0모</div>
+</section>
 
 <section class="tiles" aria-label="요약">
   <div class="tile s"><div class="k">총 매도금액</div><div class="v" id="tS">0</div><div class="note" id="qS"></div></div>
@@ -179,6 +188,7 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 
 <div class="logHead"><h2>거래 내역 <span class="sub" id="cnt"></span></h2></div>
 <section class="log" id="log" aria-label="거래 내역"></section>
+<div class="fee" style="margin-top:20px"><label for="inF">매도 수수료</label><input id="inF" inputmode="decimal" value="0.5"><span>%</span></div>
 <p class="note2" id="foot"></p>
 
 </div>
@@ -332,6 +342,8 @@ function paintLots(){
   const sign=n=>(n>0?'+':n<0?'\u2212':'')+won(Math.abs(n));
   const rEl=$('lR');rEl.textContent=sign(real)+'원';rEl.className='v '+(real>0?'up':real<0?'dn':'');
   $('lH').textContent=won(hold)+'모';
+  $('avN').textContent=won(hold)+'모';
+  $('avA').textContent=over?`매도가 매수보다 ${won(over)}모 많이 기록되어 있습니다`:hold?`평균 매입가 ${won(cost/hold)}원`:'팔 수 있는 물량이 없습니다';
   $('lA').textContent=hold?`평균 매입가 ${won(cost/hold)}원`:'';
   const groups=[...g].sort((a,b)=>a[0]-b[0]);
   let gain=0,gq=0,loss=0,lq=0;
