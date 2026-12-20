@@ -110,7 +110,7 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 .lr span:nth-child(n+2){text-align:right}
 .lhd{background:var(--panel2);color:var(--muted);font-family:var(--font);font-size:12px}
 
-.logHead{margin:28px 0 10px}
+.logHead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0 10px}
 .logHead h2{font-size:16px;margin:0}
 .log{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .tr{display:grid;grid-template-columns:48px 52px 1fr auto;gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px}
@@ -120,6 +120,7 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 .pill.b{background:rgba(255,90,95,.16);color:var(--buy)} .pill.s{background:rgba(76,141,255,.16);color:var(--sell)}
 .tr .pq{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .tr .am{font-family:var(--mono);color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;text-align:right}
+.tr .am small{display:block;font-size:11px;color:var(--muted);font-family:var(--font)}
 .note2{color:var(--muted);font-size:12px;margin-top:12px}
 
 @media (max-width:520px){
@@ -179,11 +180,8 @@ h1{font-size:22px;margin:0;text-wrap:balance}
   <div class="bar"><i class="bs" id="bS"></i><i class="bb" id="bB"></i></div>
 </div>
 
-<section class="ladder" aria-label="가격별 호가">
-  <div class="head"><div class="hs">매도 수량</div><div class="hp">가격</div><div class="hb">매수 수량</div></div>
-  <div id="rows"></div>
-  <div class="foot"><div class="fs" id="fS"></div><div class="fp">총 가격</div><div class="fb" id="fB"></div></div>
-</section>
+<div class="logHead"><h2>거래 내역 <span class="sub" id="cnt"></span></h2><button class="tbtn" type="button" id="ord">최신순</button></div>
+<section class="log" id="log" aria-label="거래 내역"></section>
 
 <section class="lots" aria-label="건별 기준">
   <h2>건별 기준</h2>
@@ -198,8 +196,6 @@ h1{font-size:22px;margin:0;text-wrap:balance}
   <p class="note2" id="lOver"></p>
 </section>
 
-<div class="logHead"><h2>거래 내역 <span class="sub" id="cnt"></span></h2></div>
-<section class="log" id="log" aria-label="거래 내역"></section>
 <div class="fee" style="margin-top:20px"><label for="inF">매도 수수료</label><input id="inF" inputmode="decimal" value="0.5"><span>%</span><label for="inT" style="margin-left:16px">호가 단위</label><input id="inT" inputmode="numeric" value="1000"><span>원</span></div>
 <p class="note2" id="foot"></p>
 
@@ -222,6 +218,7 @@ const SAMPLE=[
 ].map(([side,p,q],i)=>({id:i+1,side,p,q,t:''}));
 
 let trades=[];
+let desc=true;
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 
 /* ---------- 시트 읽기 ---------- */
@@ -279,29 +276,10 @@ async function fetchTrades(){
 
 /* ---------- 화면 ---------- */
 function paint(){
-  const by=new Map();
   let ts=0,tb=0,qs=0,qb=0;
   for(const t of trades){
-    const r=by.get(t.p)||{s:0,b:0};r[t.side]+=t.q;by.set(t.p,r);
     if(t.side==='s'){ts+=t.p*t.q;qs+=t.q}else{tb+=t.p*t.q;qb+=t.q}
   }
-  const ps=[...by.keys()].sort((a,b)=>b-a);
-  let list=ps;
-  if(ps.length>1){
-    let g=0;for(let i=1;i<ps.length;i++)g=gcd(g,ps[i-1]-ps[i]);
-    const n=(ps[0]-ps[ps.length-1])/g+1;
-    if(g>0&&n<=60){list=[];for(let p=ps[0];p>=ps[ps.length-1];p-=g)list.push(p)}
-  }
-  const max=Math.max(1,...[...by.values()].map(r=>Math.max(r.s,r.b)));
-  const rows=$('rows');
-  if(!list.length)rows.innerHTML='<div class="empty">거래 기록이 없습니다. 시트에 거래를 입력해 주세요.</div>';
-  else rows.innerHTML=list.map(p=>{
-    const r=by.get(p)||{s:0,b:0};
-    return `<div class="line">`+
-      `<div class="cell s"><i class="fill" style="width:${r.s/max*100}%"></i>${r.s?`<span class="amt">${won(p*r.s)}</span><span>${won(r.s)}</span>`:''}</div>`+
-      `<div class="price">${won(p)}</div>`+
-      `<div class="cell b"><i class="fill" style="width:${r.b/max*100}%"></i>${r.b?`<span>${won(r.b)}</span><span class="amt">${won(p*r.b)}</span>`:''}</div></div>`;
-  }).join('');
 
   const fr=(parseFloat(String($('inF').value).replace(',','.'))||0)/100;
   const fee=Math.round(ts*fr);
@@ -322,17 +300,20 @@ function paint(){
   else be.innerHTML=K+`<div class="bv">매도가 더 많음</div><div class="bn">매도 수량이 매수보다 ${won(-hold)}모 많습니다. 시트 기록을 확인해 주세요</div>`;
 
   paintLots();
-  $('fS').textContent=won(ts);$('fB').textContent=won(tb);
   const pr=all?ts/all*100:50;
   $('bS').style.width=pr+'%';$('bB').style.width=(100-pr)+'%';
   $('pS').textContent=`매도 ${pr.toFixed(1)}%`;$('pB').textContent=`매수 ${(100-pr).toFixed(1)}%`;
 
   $('cnt').textContent=trades.length?`${trades.length}건`:'';
-  $('log').innerHTML=trades.length?[...trades].reverse().map(t=>
+  let cum=0;
+  const withHold=trades.map(t=>{cum+=t.side==='b'?t.q:-t.q;return {...t,cum}});
+  const ordered=desc?[...withHold].reverse():withHold;
+  $('log').innerHTML=trades.length?ordered.map(t=>
     `<div class="tr"><span class="t">${t.t||'#'+t.id}</span><span class="pill ${t.side}">${t.side==='b'?'매수':'매도'}</span>`+
-    `<span class="pq">${won(t.p)}원 × ${won(t.q)}모</span><span class="am">${won(t.p*t.q)}</span></div>`
+    `<span class="pq">${won(t.p)}원 × ${won(t.q)}모</span><span class="am">${won(t.p*t.q)}<small>보유 ${won(Math.max(t.cum,0))}모</small></span></div>`
   ).join(''):'<div class="empty">거래 내역이 비어 있습니다.</div>';
-  $('foot').textContent='기록은 구글시트에서 읽어 옵니다. 거래를 추가하거나 고치려면 시트에서 수정한 뒤 새로고침하세요. 가격 줄 사이의 빈 가격은 기록된 가격들의 간격에 맞춰 채워집니다.';
+  $('ord').textContent=desc?'최신순':'오래된순';
+  $('foot').textContent='기록은 구글시트에서 읽어 옵니다. 거래를 추가하거나 고치려면 시트에서 수정한 뒤 새로고침하세요.';
 }
 
 function paintLots(){
@@ -395,9 +376,11 @@ function paintLots(){
 /* ---------- 이벤트 ---------- */
 try{const f=localStorage.getItem(FEE_KEY);if(f!=null)$('inF').value=f}catch(e){}
 try{const t=localStorage.getItem('danta-tick');if(t!=null)$('inT').value=t}catch(e){}
+try{desc=localStorage.getItem('danta-ord')!=='asc'}catch(e){}
 $('inF').addEventListener('input',()=>{try{localStorage.setItem(FEE_KEY,$('inF').value)}catch(e){}paint()});
 $('inT').addEventListener('input',()=>{try{localStorage.setItem('danta-tick',$('inT').value)}catch(e){}paintLots()});
 $('inS').addEventListener('input',paintLots);
+$('ord').addEventListener('click',()=>{desc=!desc;try{localStorage.setItem('danta-ord',desc?'desc':'asc')}catch(e){}paint()});
 $('refresh').addEventListener('click',fetchTrades);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CSV_URL)fetchTrades()});
 fetchTrades();
