@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e1116">
+<title>단타 호가 기록</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0e1116; --panel:#161b23; --panel2:#12161d; --line:#242b36; --text:#e7ebf1; --muted:#8b95a5;
+  --sell:#4c8dff; --buy:#ff5a5f;
+  --font:'Noto Sans KR',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--font);line-height:1.5}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+button,input{font:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:12px}
+h1{font-size:22px;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.tbtn{background:none;border:1px solid var(--line);color:var(--muted);padding:6px 12px;border-radius:8px;font-size:13px;cursor:pointer;white-space:nowrap}
+.tbtn:hover{color:var(--text);border-color:var(--muted)}
+.status.err{color:#ffb3b5}
+
+.fee{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;color:var(--muted)}
+.fee input{width:72px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);font-family:var(--mono);font-size:14px;font-weight:600;padding:6px 10px;text-align:right}
+
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 14px 12px;min-width:0}
+.tile .k{font-size:12px;color:var(--muted)}
+.tile .v{font-family:var(--mono);font-size:20px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tile.s{border-top:3px solid var(--sell)} .tile.s .v{color:var(--sell)}
+.tile.b{border-top:3px solid var(--buy)} .tile.b .v{color:var(--buy)}
+.tile.n .v.neg{color:var(--buy)} .tile.n .v.pos{color:var(--sell)}
+.tile .note{font-size:12px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.balance{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:20px}
+.balance .row{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px;font-variant-numeric:tabular-nums}
+.bar{display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--line)}
+.bar i{display:block;height:100%;transition:width .25s}
+.bar .bs{background:var(--sell)} .bar .bb{background:var(--buy)}
+
+.be{--ac:#f5c451;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--ac);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.be:empty{display:none}
+.be .k{font-size:12px;color:var(--muted)}
+.be .bv{font-family:var(--mono);font-size:22px;font-weight:600;color:var(--ac);margin-top:2px;font-variant-numeric:tabular-nums}
+.be .bn{font-size:12px;color:var(--muted);margin-top:2px}
+
+.ladder{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.head,.line,.foot{display:grid;grid-template-columns:1fr 92px 1fr;align-items:stretch}
+.head{font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);background:var(--panel2)}
+.head div{padding:10px 12px}
+.head .hs{text-align:right;color:var(--sell)} .head .hp{text-align:center} .head .hb{color:var(--buy)}
+.line{border-bottom:1px solid var(--line);min-height:42px}
+.line:last-child{border-bottom:0}
+.price{display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:600;font-size:15px;background:var(--panel2);border-left:1px solid var(--line);border-right:1px solid var(--line);font-variant-numeric:tabular-nums}
+.cell{position:relative;display:flex;align-items:center;gap:8px;padding:0 12px;min-width:0;font-family:var(--mono);font-weight:600;font-size:15px;font-variant-numeric:tabular-nums}
+.cell.s{justify-content:flex-end} .cell.b{justify-content:flex-start}
+.fill{position:absolute;top:6px;bottom:6px;border-radius:4px;transition:width .25s;pointer-events:none}
+.cell.s .fill{right:0;background:linear-gradient(270deg,rgba(76,141,255,.55),rgba(76,141,255,.12))}
+.cell.b .fill{left:0;background:linear-gradient(90deg,rgba(255,90,95,.55),rgba(255,90,95,.12))}
+.cell span{position:relative}
+.amt{font-size:11px;color:var(--muted);font-weight:400}
+.cell.s .amt{order:-1}
+.foot{background:var(--panel2);border-top:1px solid var(--line)}
+.foot div{padding:12px;font-family:var(--mono);font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
+.foot .fs{text-align:right;color:var(--sell)} .foot .fb{color:var(--buy)}
+.foot .fp{font-family:var(--font);color:var(--muted);font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center}
+.empty{padding:28px 16px;text-align:center;color:var(--muted);font-size:14px}
+
+.lots{margin-top:28px}
+.lots h2{font-size:16px;margin:0}
+.lt{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.lt>div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.lt .k{font-size:12px;color:var(--muted)}
+.lt .v{font-family:var(--mono);font-size:20px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.lt .note{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.up{color:var(--buy)} .dn{color:var(--sell)}
+.sp{display:flex;align-items:center;gap:8px;margin:12px 0 8px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.sp input{width:140px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);font-family:var(--mono);font-size:15px;font-weight:600;padding:8px 10px;text-align:right}
+.sp input::placeholder{color:#3a4352}
+.lsum{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:10px;line-height:1.7}
+.lsum:empty{display:none}
+.lsum b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.ltab{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.lr{display:grid;grid-template-columns:1fr .8fr 1.2fr 1.4fr;gap:6px;padding:9px 12px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:14px;font-variant-numeric:tabular-nums}
+.lr:last-child{border-bottom:0}
+.lr span:nth-child(n+2){text-align:right}
+.lhd{background:var(--panel2);color:var(--muted);font-family:var(--font);font-size:12px}
+
+.logHead{margin:28px 0 10px}
+.logHead h2{font-size:16px;margin:0}
+.log{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tr{display:grid;grid-template-columns:48px 52px 1fr auto;gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px}
+.tr:last-child{border-bottom:0}
+.tr .t{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;text-align:center;font-size:12px;font-weight:700;border-radius:6px;padding:2px 0;width:44px}
+.pill.b{background:rgba(255,90,95,.16);color:var(--buy)} .pill.s{background:rgba(76,141,255,.16);color:var(--sell)}
+.tr .pq{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tr .am{font-family:var(--mono);color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;text-align:right}
+.note2{color:var(--muted);font-size:12px;margin-top:12px}
+
+@media (max-width:520px){
+  .wrap{padding:12px 10px 32px}
+  header{margin-bottom:8px}
+  h1{font-size:18px}
+  .fee{margin-bottom:8px}
+  .tiles{grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+  .tile{padding:8px 8px 7px}
+  .tile .k{font-size:11px}
+  .tile .v{font-size:13px;margin-top:2px}
+  .tile .note{font-size:10px}
+  .be{padding:8px 10px;margin-bottom:8px}.be .bv{font-size:18px}.be .bn{font-size:11px}
+  .balance{display:none}
+  .amt{display:none}
+  .head,.line,.foot{grid-template-columns:1fr 78px 1fr}
+  .head div{padding:6px 8px}
+  .line{min-height:34px}
+  .fill{top:4px;bottom:4px}
+  .cell{padding:0 8px;font-size:14px}
+  .price{font-size:14px}
+  .foot div{padding:8px;font-size:13px}
+  .lots{margin-top:20px}.lt{gap:6px}.lt>div{padding:8px 10px}.lt .v{font-size:16px}
+  .lr{font-size:13px;padding:8px 10px;gap:4px}
+  .logHead{margin-top:20px}
+  .tr{grid-template-columns:52px 1fr auto}.tr .t{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div>
+    <h1>단타 호가 기록</h1>
+    <div class="sub status" id="status">불러오는 중…</div>
+  </div>
+  <button class="tbtn" type="button" id="refresh">새로고침</button>
+</header>
+
+<div class="fee"><label for="inF">매도 수수료</label><input id="inF" inputmode="decimal" value="0.5"><span>%</span></div>
+
+<section class="tiles" aria-label="요약">
+  <div class="tile s"><div class="k">총 매도금액</div><div class="v" id="tS">0</div><div class="note" id="qS"></div></div>
+  <div class="tile b"><div class="k">총 매수금액</div><div class="v" id="tB">0</div><div class="note" id="qB"></div></div>
+  <div class="tile n"><div class="k">매도 − 매수 (수수료 반영)</div><div class="v" id="tN">0</div><div class="note" id="nN"></div></div>
+</section>
+<section class="be" id="be" aria-label="손해 안 나는 매도가"></section>
+<div class="balance" aria-label="매도 매수 금액 비율">
+  <div class="row"><span id="pS"></span><span id="pB"></span></div>
+  <div class="bar"><i class="bs" id="bS"></i><i class="bb" id="bB"></i></div>
+</div>
+
+<section class="ladder" aria-label="가격별 호가">
+  <div class="head"><div class="hs">매도 수량</div><div class="hp">가격</div><div class="hb">매수 수량</div></div>
+  <div id="rows"></div>
+  <div class="foot"><div class="fs" id="fS"></div><div class="fp">총 가격</div><div class="fb" id="fB"></div></div>
+</section>
+
+<section class="lots" aria-label="건별 기준">
+  <h2>건별 기준</h2>
+  <div class="sub">먼저 산 것부터 매도와 짝지어 계산합니다</div>
+  <div class="lt">
+    <div><div class="k">확정 손익 (수수료 반영)</div><div class="v" id="lR">0원</div></div>
+    <div><div class="k">남은 물량</div><div class="v" id="lH">0모</div><div class="note" id="lA"></div></div>
+  </div>
+  <div class="sp"><label for="inS">팔 가격 (원)</label><input id="inS" inputmode="numeric" placeholder="84000"><span>을 넣으면 남은 물량 손익이 나옵니다</span></div>
+  <div class="lsum" id="lSum"></div>
+  <div class="ltab" id="lTab"></div>
+  <p class="note2" id="lOver"></p>
+</section>
+
+<div class="logHead"><h2>거래 내역 <span class="sub" id="cnt"></span></h2></div>
+<section class="log" id="log" aria-label="거래 내역"></section>
+<p class="note2" id="foot"></p>
+
+</div>
+
+<script>
+// ▼ 구글시트 "웹에 게시"에서 CSV로 게시한 주소를 따옴표 안에 붙여 넣으세요.
+//   비워 두면 예시 데이터가 나옵니다.
+const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQmDg58M4CIbVE6EiUiZlT20PmyJHBJDlFLR0HzmpsXAHrtHMMd8y5fDw9rY5xg5SGhrhsXIcgBzCQ2/pub?gid=1127758613&single=true&output=csv';
+// ▲
+
+const $=id=>document.getElementById(id);
+const won=n=>Math.round(n).toLocaleString('ko-KR');
+const num=v=>{const n=parseInt(String(v).replace(/[^0-9]/g,''),10);return Number.isFinite(n)?n:0};
+const FEE_KEY='danta-fee';
+
+const SAMPLE=[
+  ['b',82000,60],['b',83000,50],['s',83000,40],['s',82000,20],['b',85000,10],
+  ['s',84000,10],['s',87000,20],['s',88000,20],['b',80000,20]
+].map(([side,p,q],i)=>({id:i+1,side,p,q,t:''}));
+
+let trades=[];
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+
+/* ---------- 시트 읽기 ---------- */
+function parseCSV(text){
+  const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"')q=true;
+    else if(c===','){row.push(cur);cur=''}
+    else if(c==='\n'){row.push(cur);rows.push(row);row=[];cur=''}
+    else if(c!=='\r')cur+=c;
+  }
+  if(cur!==''||row.length){row.push(cur);rows.push(row)}
+  return rows.filter(r=>r.some(x=>x.trim()!==''));
+}
+function toTrades(rows){
+  if(!rows.length)return [];
+  const h=rows[0].map(x=>x.trim());
+  const find=(...k)=>h.findIndex(x=>k.some(s=>x.includes(s)));
+  let iS=find('구분'),iP=find('가격'),iQ=find('수량'),iT=find('시간','날짜','시각');
+  let start=1;
+  if(iS<0||iP<0||iQ<0){iS=0;iP=1;iQ=2;iT=-1;start=num(h[1])?0:1}
+  const out=[];
+  rows.slice(start).forEach((r,i)=>{
+    const s=(r[iS]||'').trim(),p=num(r[iP]),q=num(r[iQ]);
+    if(!p||!q)return;
+    const side=/^(매수|b|buy)/i.test(s)?'b':/^(매도|s|sell)/i.test(s)?'s':null;
+    if(!side)return;
+    out.push({id:out.length+1,side,p,q,t:iT>=0?(r[iT]||'').trim():''});
+  });
+  return out;
+}
+async function fetchTrades(){
+  const st=$('status');
+  if(!CSV_URL){
+    trades=SAMPLE.map(x=>({...x}));
+    st.textContent='예시 데이터입니다. 코드 위쪽에 CSV 주소를 넣으면 시트 기록으로 바뀝니다.';
+    st.classList.remove('err');paint();return;
+  }
+  st.textContent='불러오는 중…';st.classList.remove('err');
+  try{
+    const url=CSV_URL+(CSV_URL.includes('?')?'&':'?')+'t='+Date.now();
+    const res=await fetch(url,{cache:'no-store'});
+    if(!res.ok)throw new Error(res.status);
+    trades=toTrades(parseCSV(await res.text()));
+    const now=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
+    st.textContent=`시트에서 ${trades.length}건 불러옴 · ${now}`;
+  }catch(e){
+    st.textContent='시트를 불러오지 못했습니다. 게시 주소와 인터넷 연결을 확인해 주세요.';
+    st.classList.add('err');
+  }
+  paint();
+}
+
+/* ---------- 화면 ---------- */
+function paint(){
+  const by=new Map();
+  let ts=0,tb=0,qs=0,qb=0;
+  for(const t of trades){
+    const r=by.get(t.p)||{s:0,b:0};r[t.side]+=t.q;by.set(t.p,r);
+    if(t.side==='s'){ts+=t.p*t.q;qs+=t.q}else{tb+=t.p*t.q;qb+=t.q}
+  }
+  const ps=[...by.keys()].sort((a,b)=>b-a);
+  let list=ps;
+  if(ps.length>1){
+    let g=0;for(let i=1;i<ps.length;i++)g=gcd(g,ps[i-1]-ps[i]);
+    const n=(ps[0]-ps[ps.length-1])/g+1;
+    if(g>0&&n<=60){list=[];for(let p=ps[0];p>=ps[ps.length-1];p-=g)list.push(p)}
+  }
+  const max=Math.max(1,...[...by.values()].map(r=>Math.max(r.s,r.b)));
+  const rows=$('rows');
+  if(!list.length)rows.innerHTML='<div class="empty">거래 기록이 없습니다. 시트에 거래를 입력해 주세요.</div>';
+  else rows.innerHTML=list.map(p=>{
+    const r=by.get(p)||{s:0,b:0};
+    return `<div class="line">`+
+      `<div class="cell s"><i class="fill" style="width:${r.s/max*100}%"></i>${r.s?`<span class="amt">${won(p*r.s)}</span><span>${won(r.s)}</span>`:''}</div>`+
+      `<div class="price">${won(p)}</div>`+
+      `<div class="cell b"><i class="fill" style="width:${r.b/max*100}%"></i>${r.b?`<span>${won(r.b)}</span><span class="amt">${won(p*r.b)}</span>`:''}</div></div>`;
+  }).join('');
+
+  const fr=(parseFloat(String($('inF').value).replace(',','.'))||0)/100;
+  const fee=Math.round(ts*fr);
+  const d=ts-fee-tb,all=ts+tb;
+  $('tS').textContent=won(ts);$('tB').textContent=won(tb);
+  $('qS').textContent=qs?`${won(qs)}모 · 평균 ${won(ts/qs)}원`:'0모';
+  $('qB').textContent=qb?`${won(qb)}모 · 평균 ${won(tb/qb)}원`:'0모';
+  const tn=$('tN');tn.textContent=won(d);tn.className='v '+(d<0?'neg':d>0?'pos':'');
+  $('nN').textContent=all?`수수료 ${won(fee)}원 반영 · ${d<0?'매수가 더 많음':d>0?'매도가 더 많음':'같음'}`:'';
+
+  const hold=qb-qs,be=$('be'),K='<div class="k">손해 안 나는 매도가 (전체 기준)</div>';
+  if(!trades.length)be.innerHTML='';
+  else if(hold>0&&fr<1){
+    const need=tb-(ts-fee);
+    if(need<=0)be.innerHTML=K+`<div class="bv">어느 가격에 팔아도 본전 이상</div><div class="bn">보유 ${won(hold)}모 · 이미 회수한 금액이 매수금액을 넘습니다</div>`;
+    else{const x=Math.ceil(need/(hold*(1-fr)));be.innerHTML=K+`<div class="bv">${won(x)}원 이상</div><div class="bn">보유 ${won(hold)}모를 전부 팔 때 · 매도 수수료 ${(fr*100).toFixed(2).replace(/\.?0+$/,'')}% 반영</div>`}
+  }else if(hold===0)be.innerHTML=K+`<div class="bv">보유 수량 없음</div><div class="bn">지금까지 확정 손익 ${d>=0?'+':'\u2212'}${won(Math.abs(d))}원 (수수료 반영)</div>`;
+  else be.innerHTML=K+`<div class="bv">매도가 더 많음</div><div class="bn">매도 수량이 매수보다 ${won(-hold)}모 많습니다. 시트 기록을 확인해 주세요</div>`;
+
+  paintLots();
+  $('fS').textContent=won(ts);$('fB').textContent=won(tb);
+  const pr=all?ts/all*100:50;
+  $('bS').style.width=pr+'%';$('bB').style.width=(100-pr)+'%';
+  $('pS').textContent=`매도 ${pr.toFixed(1)}%`;$('pB').textContent=`매수 ${(100-pr).toFixed(1)}%`;
+
+  $('cnt').textContent=trades.length?`${trades.length}건`:'';
+  $('log').innerHTML=trades.length?[...trades].reverse().map(t=>
+    `<div class="tr"><span class="t">${t.t||'#'+t.id}</span><span class="pill ${t.side}">${t.side==='b'?'매수':'매도'}</span>`+
+    `<span class="pq">${won(t.p)}원 × ${won(t.q)}모</span><span class="am">${won(t.p*t.q)}</span></div>`
+  ).join(''):'<div class="empty">거래 내역이 비어 있습니다.</div>';
+  $('foot').textContent='기록은 구글시트에서 읽어 옵니다. 거래를 추가하거나 고치려면 시트에서 수정한 뒤 새로고침하세요. 가격 줄 사이의 빈 가격은 기록된 가격들의 간격에 맞춰 채워집니다.';
+}
+
+function paintLots(){
+  const fr=Math.min(0.99,(parseFloat(String($('inF').value).replace(',','.'))||0)/100);
+  const inv=[];let real=0,over=0;
+  for(const t of trades){
+    if(t.side==='b'){inv.push({p:t.p,q:t.q});continue}
+    let need=t.q;
+    while(need>0&&inv.length){
+      const l=inv[0],m=Math.min(l.q,need);
+      real+=t.p*m*(1-fr)-l.p*m;l.q-=m;need-=m;
+      if(!l.q)inv.shift();
+    }
+    over+=need;
+  }
+  const g=new Map();let hold=0,cost=0;
+  for(const l of inv){g.set(l.p,(g.get(l.p)||0)+l.q);hold+=l.q;cost+=l.p*l.q}
+  const S=num($('inS').value);
+  const sign=n=>(n>0?'+':n<0?'\u2212':'')+won(Math.abs(n));
+  const rEl=$('lR');rEl.textContent=sign(real)+'원';rEl.className='v '+(real>0?'up':real<0?'dn':'');
+  $('lH').textContent=won(hold)+'모';
+  $('lA').textContent=hold?`평균 매입가 ${won(cost/hold)}원`:'';
+  const groups=[...g].sort((a,b)=>a[0]-b[0]);
+  let gain=0,gq=0,loss=0,lq=0;
+  $('lTab').innerHTML=groups.length?
+    '<div class="lr lhd"><span>매입가</span><span>수량</span><span>본전 매도가</span><span>'+(S?`${won(S)}원에 팔면`:'')+'</span></div>'+
+    groups.map(([p,q])=>{
+      const be=Math.ceil(p/(1-fr)-1e-9);
+      let c='<span></span>';
+      if(S){const u=S*(1-fr)-p,pl=Math.round(u*q);if(u>=0){gain+=pl;gq+=q}else{loss+=pl;lq+=q}c=`<span class="${pl>=0?'up':'dn'}">${sign(pl)}</span>`}
+      return `<div class="lr"><span>${won(p)}</span><span>${won(q)}모</span><span>${won(be)}</span>${c}</div>`;
+    }).join(''):'<div class="empty">남은 물량이 없습니다.</div>';
+  $('lSum').innerHTML=(!S||!groups.length)?'':
+    `<b>${won(S)}원</b>에 팔면 · 본전 이상 <b>${won(gq)}모</b> (${sign(gain)}원) · 손해 <b>${won(lq)}모</b> (${sign(loss)}원) · 남은 물량 전부 팔 때 <b>${sign(gain+loss)}원</b>`;
+  $('lOver').textContent=over?`매도 ${won(over)}모는 짝지을 매수 기록이 없어 계산에서 뺐습니다.`:'';
+}
+
+/* ---------- 이벤트 ---------- */
+try{const f=localStorage.getItem(FEE_KEY);if(f!=null)$('inF').value=f}catch(e){}
+$('inF').addEventListener('input',()=>{try{localStorage.setItem(FEE_KEY,$('inF').value)}catch(e){}paint()});
+$('inS').addEventListener('input',paintLots);
+$('refresh').addEventListener('click',fetchTrades);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CSV_URL)fetchTrades()});
+fetchTrades();
+</script>
+</body>
+</html>
