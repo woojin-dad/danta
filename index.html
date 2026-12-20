@@ -30,6 +30,16 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 .tbtn:hover{color:var(--text);border-color:var(--muted)}
 .status.err{color:#ffb3b5}
 
+.plan{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:12px}
+.plan:empty{display:none}
+.plan .ph{padding:8px 14px;font-size:12px;color:var(--muted);background:var(--panel2);border-bottom:1px solid var(--line)}
+.plan .pr{display:grid;grid-template-columns:1fr auto;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);align-items:center}
+.plan .pr:last-child{border-bottom:0}
+.plan .pl{font-size:13px;color:var(--muted)}
+.plan .pl b{color:var(--text);font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
+.plan .pm{font-family:var(--mono);font-weight:600;font-size:17px;text-align:right;color:#f5c451;font-variant-numeric:tabular-nums}
+.plan .pm small{display:block;font-family:var(--font);font-size:11px;color:var(--muted);font-weight:400}
+
 .avail{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--sell);border-radius:12px;padding:12px 16px;margin-bottom:12px}
 .avail .k{font-size:13px;color:var(--muted)}
 .avail .an{font-size:12px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
@@ -118,6 +128,7 @@ h1{font-size:22px;margin:0;text-wrap:balance}
   h1{font-size:18px}
   .fee{margin-bottom:8px}
   .avail{padding:8px 12px;margin-bottom:8px}.avail .av{font-size:22px}
+  .plan{margin-bottom:8px}.plan .ph{padding:6px 10px}.plan .pr{padding:7px 10px}.plan .pm{font-size:15px}
   .tiles{grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
   .tile{padding:8px 8px 7px}
   .tile .k{font-size:11px}
@@ -155,6 +166,7 @@ h1{font-size:22px;margin:0;text-wrap:balance}
   <div><div class="k">매도 가능 수량</div><div class="an" id="avA"></div></div>
   <div class="av" id="avN">0모</div>
 </section>
+<section class="plan" id="plan" aria-label="팔아야 할 가격"></section>
 
 <section class="tiles" aria-label="요약">
   <div class="tile s"><div class="k">총 매도금액</div><div class="v" id="tS">0</div><div class="note" id="qS"></div></div>
@@ -188,7 +200,7 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 
 <div class="logHead"><h2>거래 내역 <span class="sub" id="cnt"></span></h2></div>
 <section class="log" id="log" aria-label="거래 내역"></section>
-<div class="fee" style="margin-top:20px"><label for="inF">매도 수수료</label><input id="inF" inputmode="decimal" value="0.5"><span>%</span></div>
+<div class="fee" style="margin-top:20px"><label for="inF">매도 수수료</label><input id="inF" inputmode="decimal" value="0.5"><span>%</span><label for="inT" style="margin-left:16px">호가 단위</label><input id="inT" inputmode="numeric" value="1000"><span>원</span></div>
 <p class="note2" id="foot"></p>
 
 </div>
@@ -346,6 +358,15 @@ function paintLots(){
   $('avA').textContent=over?`매도가 매수보다 ${won(over)}모 많이 기록되어 있습니다`:hold?`평균 매입가 ${won(cost/hold)}원`:'팔 수 있는 물량이 없습니다';
   $('lA').textContent=hold?`평균 매입가 ${won(cost/hold)}원`:'';
   const groups=[...g].sort((a,b)=>a[0]-b[0]);
+  const tick=Math.max(1,num($('inT').value)||1000);
+  $('plan').innerHTML=groups.length?
+    `<div class="ph">남은 물량별로 이 가격 이상에 팔아야 손해가 안 납니다 (호가 ${won(tick)}원 단위, 수수료 반영)</div>`+
+    groups.map(([p,q])=>{
+      const be=Math.ceil(p/(1-fr)-1e-9),mp=Math.ceil(be/tick)*tick;
+      const u=Math.round(mp*(1-fr)-p);
+      return `<div class="pr"><div class="pl"><b>${won(p)}원</b>에 산 <b>${won(q)}모</b></div>`+
+        `<div class="pm">${won(mp)}원 이상<small>모당 ${sign(u)}원 · ${won(q)}모 ${sign(u*q)}원</small></div></div>`;
+    }).join(''):'';
   let gain=0,gq=0,loss=0,lq=0;
   $('lTab').innerHTML=groups.length?
     '<div class="lr lhd"><span>매입가</span><span>수량</span><span>본전 매도가</span><span>'+(S?`${won(S)}원에 팔면`:'')+'</span></div>'+
@@ -362,7 +383,9 @@ function paintLots(){
 
 /* ---------- 이벤트 ---------- */
 try{const f=localStorage.getItem(FEE_KEY);if(f!=null)$('inF').value=f}catch(e){}
+try{const t=localStorage.getItem('danta-tick');if(t!=null)$('inT').value=t}catch(e){}
 $('inF').addEventListener('input',()=>{try{localStorage.setItem(FEE_KEY,$('inF').value)}catch(e){}paint()});
+$('inT').addEventListener('input',()=>{try{localStorage.setItem('danta-tick',$('inT').value)}catch(e){}paintLots()});
 $('inS').addEventListener('input',paintLots);
 $('refresh').addEventListener('click',fetchTrades);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CSV_URL)fetchTrades()});
