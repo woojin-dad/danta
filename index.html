@@ -35,6 +35,14 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 .top2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .top2 .avail{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;margin-bottom:0;min-width:0}
 .avail.pnl{border-left-color:#f5c451}
+.avail.ex{border-left-color:#b48cff;display:block}
+.avail.ex:empty{display:none}
+.ex .exh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.ex .exh .k{font-size:13px;color:var(--muted)}
+.ex .exv{font-family:var(--mono);font-size:22px;font-weight:600;color:#b48cff;font-variant-numeric:tabular-nums}
+.ex .exr{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ex .exr b{font-family:var(--mono);font-weight:600;color:var(--text)}
+.ex .exr .up{color:var(--buy)} .ex .exr .dn{color:var(--sell)}
 .pnl .av{color:var(--text)}
 .pnl .av.up{color:var(--buy)} .pnl .av.dn{color:var(--sell)}
 .plan .ph{padding:8px 14px;font-size:12px;color:var(--muted);background:var(--panel2);border-bottom:1px solid var(--line)}
@@ -181,6 +189,7 @@ h1{font-size:22px;margin:0;text-wrap:balance}
     <div class="an">먼저 산 것부터 매도와 짝지어 계산</div>
   </section>
 </div>
+<section class="avail ex" id="exbox" aria-label="기존 보유분"></section>
 <section class="plan" id="plan" aria-label="팔아야 할 가격"></section>
 
 <section class="tiles" aria-label="요약">
@@ -218,7 +227,8 @@ const SAMPLE=[
   ['s',84000,10],['s',87000,20],['s',88000,20],['b',80000,20]
 ].map(([side,p,q],i)=>({id:i+1,side,p,q,t:''}));
 
-let trades=[];
+let trades=[],exTrades=[];
+function setData(list){trades=list.filter(t=>!t.ex).map((t,i)=>({...t,id:i+1}));exTrades=list.filter(t=>t.ex)}
 let desc=true;
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 
@@ -245,18 +255,20 @@ function toTrades(rows){
   if(iS<0||iP<0||iQ<0){iS=0;iP=1;iQ=2;iT=-1;start=num(h[1])?0:1}
   const out=[];
   rows.slice(start).forEach((r,i)=>{
-    const s=(r[iS]||'').trim(),p=num(r[iP]),q=num(r[iQ]);
-    if(!p||!q)return;
-    const side=/^(매수|b|buy)/i.test(s)?'b':/^(매도|s|sell)/i.test(s)?'s':null;
+    const s=(r[iS]||'').trim(),p=num(r[iP])||0,q=num(r[iQ]);
+    const ex=/^기존\s*매도/.test(s)?'s':/^기존\s*매수/.test(s)?'b':null;
+    const open=!ex&&/^(기초|보유|기존)/.test(s);
+    if(!q||(!p&&!open))return;
+    const side=ex||(open||/^(매수|b|buy)/i.test(s)?'b':/^(매도|s|sell)/i.test(s)?'s':null);
     if(!side)return;
-    out.push({id:out.length+1,side,p,q,t:iT>=0?(r[iT]||'').trim():''});
+    out.push({id:out.length+1,side,open,ex,p,q,t:iT>=0?(r[iT]||'').trim():''});
   });
   return out;
 }
 async function fetchTrades(){
   const st=$('status');
   if(!CSV_URL){
-    trades=SAMPLE.map(x=>({...x}));
+    setData(SAMPLE.map(x=>({...x})));
     st.textContent='예시 데이터입니다. 코드 위쪽에 CSV 주소를 넣으면 시트 기록으로 바뀝니다.';
     st.classList.remove('err');paint();return;
   }
@@ -265,7 +277,7 @@ async function fetchTrades(){
     const url=CSV_URL+(CSV_URL.includes('?')?'&':'?')+'t='+Date.now();
     const res=await fetch(url,{cache:'no-store'});
     if(!res.ok)throw new Error(res.status);
-    trades=toTrades(parseCSV(await res.text()));
+    setData(toTrades(parseCSV(await res.text())));
     const now=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
     st.textContent=`시트에서 ${trades.length}건 불러옴 · ${now}`;
   }catch(e){
@@ -277,9 +289,11 @@ async function fetchTrades(){
 
 /* ---------- 화면 ---------- */
 function paint(){
-  let ts=0,tb=0,qs=0,qb=0;
+  let ts=0,tb=0,qs=0,qb=0,to=0,qo=0;
   for(const t of trades){
-    if(t.side==='s'){ts+=t.p*t.q;qs+=t.q}else{tb+=t.p*t.q;qb+=t.q}
+    if(t.side==='s'){ts+=t.p*t.q;qs+=t.q}
+    else if(t.open){to+=t.p*t.q;qo+=t.q}
+    else{tb+=t.p*t.q;qb+=t.q}
   }
 
   const fr=(parseFloat(String($('inF').value).replace(',','.'))||0)/100;
@@ -287,20 +301,20 @@ function paint(){
   const d=ts-fee-tb,all=ts+tb;
   $('tS').textContent=won(ts);$('tB').textContent=won(tb);
   $('qS').textContent=qs?`${won(qs)}모 · 평균 ${won(ts/qs)}원`:'0모';
-  $('qB').textContent=qb?`${won(qb)}모 · 평균 ${won(tb/qb)}원`:'0모';
+  $('qB').textContent=(qb?`${won(qb)}모 · 평균 ${won(tb/qb)}원`:'0모')+(qo?` (기존 보유 ${won(qo)}모 별도)`:'');
   const tn=$('tN');tn.textContent=won(d);tn.className='v '+(d<0?'neg':d>0?'pos':'');
   $('nN').textContent=all?`수수료 ${won(fee)}원 반영 · ${d<0?'매수가 더 많음':d>0?'매도가 더 많음':'같음'}`:'';
 
-  const hold=qb-qs,be=$('be'),K='<div class="k">손해 안 나는 매도가 (전체 기준)</div>';
+  const hold=qb+qo-qs,be=$('be'),K='<div class="k">손해 안 나는 매도가 (전체 기준)</div>';
   if(!trades.length)be.innerHTML='';
   else if(hold>0&&fr<1){
-    const need=tb-(ts-fee);
+    const need=tb+to-(ts-fee);
     if(need<=0)be.innerHTML=K+`<div class="bv">어느 가격에 팔아도 본전 이상</div><div class="bn">보유 ${won(hold)}모 · 이미 회수한 금액이 매수금액을 넘습니다</div>`;
     else{const x=Math.ceil(need/(hold*(1-fr)));be.innerHTML=K+`<div class="bv">${won(x)}원 이상</div><div class="bn">보유 ${won(hold)}모를 전부 팔 때 · 매도 수수료 ${(fr*100).toFixed(2).replace(/\.?0+$/,'')}% 반영</div>`}
   }else if(hold===0)be.innerHTML=K+`<div class="bv">보유 수량 없음</div><div class="bn">지금까지 확정 손익 ${d>=0?'+':'\u2212'}${won(Math.abs(d))}원 (수수료 반영)</div>`;
   else be.innerHTML=K+`<div class="bv">매도가 더 많음</div><div class="bn">매도 수량이 매수보다 ${won(-hold)}모 많습니다. 시트 기록을 확인해 주세요</div>`;
 
-  paintLots();
+  paintLots();paintEx(fr);
   const pr=all?ts/all*100:50;
   $('bS').style.width=pr+'%';$('bB').style.width=(100-pr)+'%';
   $('pS').textContent=`매도 ${pr.toFixed(1)}%`;$('pB').textContent=`매수 ${(100-pr).toFixed(1)}%`;
@@ -310,11 +324,27 @@ function paint(){
   const withHold=trades.map(t=>{cum+=t.side==='b'?t.q:-t.q;return {...t,cum}});
   const ordered=desc?[...withHold].reverse():withHold;
   $('log').innerHTML=trades.length?ordered.map(t=>
-    `<div class="tr"><span class="t">${t.t||'#'+t.id}</span><span class="pill ${t.side}">${t.side==='b'?'매수':'매도'}</span>`+
+    `<div class="tr"><span class="t">${t.t||'#'+t.id}</span><span class="pill ${t.side}">${t.open?'기존':t.side==='b'?'매수':'매도'}</span>`+
     `<span class="pq">${won(t.p)}원 × ${won(t.q)}모</span><span class="am">${won(t.p*t.q)}<small>보유 ${won(Math.max(t.cum,0))}모</small></span></div>`
   ).join(''):'<div class="empty">거래 내역이 비어 있습니다.</div>';
   $('ord').textContent=desc?'최신순':'오래된순';
   $('foot').textContent='기록은 구글시트에서 읽어 옵니다. 거래를 추가하거나 고치려면 시트에서 수정한 뒤 새로고침하세요.';
+}
+
+function paintEx(fr){
+  const el=$('exbox');
+  if(!exTrades.length){el.innerHTML='';return}
+  let qs=0,as=0,qb=0,ab=0;
+  for(const t of exTrades){if(t.side==='s'){qs+=t.q;as+=t.p*t.q}else{qb+=t.q;ab+=t.p*t.q}}
+  const net=as-Math.round(as*fr),cash=net-ab,rem=qs-qb;
+  const sg=n=>(n>0?'+':n<0?'\u2212':'')+won(Math.abs(n))+'원';
+  const cls=cash>0?'up':cash<0?'dn':'';
+  const head=rem>0?`되사야 할 수량 <span class="exv">${won(rem)}모</span>`:rem===0?`다 되샀습니다 <span class="exv">0모</span>`:`되산 수량이 ${won(-rem)}모 더 많음`;
+  const lbl=rem>0?'지금까지 현금':'이번 사이클 손익';
+  el.innerHTML=`<div class="exh"><div class="k">기존 보유분 (따로 관리)</div></div>`+
+    `<div class="exh" style="margin-top:2px"><div style="font-size:15px;color:var(--text)">${head}</div></div>`+
+    `<div class="exr"><span>판 것 <b>${won(qs)}모</b> · 받은 돈 <b>${won(net)}</b></span><span>되산 것 <b>${won(qb)}모</b> · <b>${won(ab)}</b></span></div>`+
+    `<div class="exr"><span>${lbl}</span><b class="${cls}">${sg(cash)}</b></div>`;
 }
 
 function paintLots(){
