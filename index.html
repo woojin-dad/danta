@@ -49,6 +49,8 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 .avail .k{font-size:13px;color:var(--muted)}
 .avail .an{font-size:12px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
 .avail .av{font-family:var(--mono);font-size:28px;font-weight:600;color:var(--sell);font-variant-numeric:tabular-nums;white-space:nowrap}
+.grp{font-size:12px;color:var(--muted);margin:2px 2px 6px;font-weight:600}
+.grp.ex{color:#b48cff}
 .avail.tot{border-left-color:#f5c451}
 .avail.tot .av,.avail.xp .av{color:var(--text)}
 .avail.tot .av.up,.avail.xp .av.up{color:var(--buy)} .avail.tot .av.dn,.avail.xp .av.dn{color:var(--sell)}
@@ -207,6 +209,7 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 </div>
 <section class="plan" id="plan" aria-label="팔아야 할 가격"></section>
 
+<div class="grp">일반 매매</div>
 <section class="tiles" aria-label="요약">
   <div class="tile s"><div class="k">총 매도금액</div><div class="v" id="tS">0</div><div class="note" id="qS"></div></div>
   <div class="tile b"><div class="k">총 매수금액</div><div class="v" id="tB">0</div><div class="note" id="qB"></div></div>
@@ -215,6 +218,17 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 <div class="balance" aria-label="매도 매수 금액 비율">
   <div class="row"><span id="pS"></span><span id="pB"></span></div>
   <div class="bar"><i class="bs" id="bS"></i><i class="bb" id="bB"></i></div>
+</div>
+
+<div class="grp ex">기존 보유분</div>
+<section class="tiles" aria-label="기존 보유분 요약">
+  <div class="tile s"><div class="k">총 매도금액</div><div class="v" id="eS">0</div><div class="note" id="eqS"></div></div>
+  <div class="tile b"><div class="k">총 매수금액</div><div class="v" id="eB">0</div><div class="note" id="eqB"></div></div>
+  <div class="tile n"><div class="k">매도 − 매수 (수수료 반영)</div><div class="v" id="eN">0</div><div class="note" id="enN"></div></div>
+</section>
+<div class="balance" aria-label="기존 매도 매수 금액 비율">
+  <div class="row"><span id="epS"></span><span id="epB"></span></div>
+  <div class="bar"><i class="bs" id="ebS"></i><i class="bb" id="ebB"></i></div>
 </div>
 
 <div class="logHead"><h2>거래 내역 <span class="sub" id="cnt"></span></h2><button class="tbtn" type="button" id="ord">최신순</button></div>
@@ -367,6 +381,15 @@ function paintEx(fr){
   const net=as-Math.round(as*fr),cash=net-ab,rem=qs-qb;
   const tot=Math.round(lastReal+xr);
   let lastB=0;for(const t of exTrades)if(t.side==='b')lastB=t.p;
+  const efee=Math.round(as*fr),ed=as-efee-ab,eall=as+ab;
+  $('eS').textContent=won(as);$('eB').textContent=won(ab);
+  $('eqS').textContent=qs?`${won(qs)}모 · 평균 ${won(as/qs)}원`:'0모';
+  $('eqB').textContent=qb?`${won(qb)}모 · 평균 ${won(ab/qb)}원`:'0모';
+  const en=$('eN');en.textContent=won(ed);en.className='v '+(ed<0?'neg':ed>0?'pos':'');
+  $('enN').textContent=eall?`수수료 ${won(efee)}원 반영 · ${ed<0?'매수가 더 많음':ed>0?'매도가 더 많음':'같음'}`:'';
+  const epr=eall?as/eall*100:50;
+  $('ebS').style.width=epr+'%';$('ebB').style.width=(100-epr)+'%';
+  $('epS').textContent=`매도 ${epr.toFixed(1)}%`;$('epB').textContent=`매수 ${(100-epr).toFixed(1)}%`;
   $('exN').textContent=won(Math.max(rem,0))+'모';
   $('exA').textContent=!exTrades.length?'기존매도·기존매수로 적으면 모입니다':rem>0?`판 ${won(qs)}모 · 되산 ${won(qb)}모`:rem===0?`다 되샀습니다 (${won(qs)}모)`:`되산 수량이 ${won(-rem)}모 더 많음`;
   const rEl=$('exR');rEl.textContent=sg(xr);rEl.className='av '+cl(xr);
