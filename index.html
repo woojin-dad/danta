@@ -234,7 +234,6 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 <div class="logHead"><h2>거래 내역 <span class="sub" id="cnt"></span></h2><button class="tbtn" type="button" id="ord">최신순</button></div>
 <section class="log" id="log" aria-label="거래 내역"></section>
 
-<section class="be" id="be" style="margin-top:20px" aria-label="손해 안 나는 매도가"></section>
 <div class="fee" style="margin-top:20px"><label for="inF">매도 수수료</label><input id="inF" inputmode="decimal" value="0.5"><span>%</span><label for="inT" style="margin-left:16px">호가 단위</label><input id="inT" inputmode="numeric" value="1000"><span>원</span></div>
 <p class="note2" id="foot"></p>
 
@@ -334,14 +333,6 @@ function paint(){
   const tn=$('tN');tn.textContent=won(d);tn.className='v '+(d<0?'neg':d>0?'pos':'');
   $('nN').textContent=all?`수수료 ${won(fee)}원 반영 · ${d<0?'매수가 더 많음':d>0?'매도가 더 많음':'같음'}`:'';
 
-  const hold=qb+qo-qs,be=$('be'),K='<div class="k">손해 안 나는 매도가 (전체 기준)</div>';
-  if(!trades.length)be.innerHTML='';
-  else if(hold>0&&fr<1){
-    const need=tb+to-(ts-fee);
-    if(need<=0)be.innerHTML=K+`<div class="bv">어느 가격에 팔아도 본전 이상</div><div class="bn">보유 ${won(hold)}모 · 이미 회수한 금액이 매수금액을 넘습니다</div>`;
-    else{const x=Math.ceil(need/(hold*(1-fr)));be.innerHTML=K+`<div class="bv">${won(x)}원 이상</div><div class="bn">보유 ${won(hold)}모를 전부 팔 때 · 매도 수수료 ${(fr*100).toFixed(2).replace(/\.?0+$/,'')}% 반영</div>`}
-  }else if(hold===0)be.innerHTML=K+`<div class="bv">보유 수량 없음</div><div class="bn">지금까지 확정 손익 ${d>=0?'+':'\u2212'}${won(Math.abs(d))}원 (수수료 반영)</div>`;
-  else be.innerHTML=K+`<div class="bv">매도가 더 많음</div><div class="bn">매도 수량이 매수보다 ${won(-hold)}모 많습니다. 시트 기록을 확인해 주세요</div>`;
 
   paintLots();paintEx(fr);
   const pr=all?ts/all*100:50;
