@@ -35,14 +35,6 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 .top2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .top2 .avail{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;margin-bottom:0;min-width:0}
 .avail.pnl{border-left-color:#f5c451}
-.avail.ex{border-left-color:#b48cff;display:block}
-.avail.ex:empty{display:none}
-.ex .exh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.ex .exh .k{font-size:13px;color:var(--muted)}
-.ex .exv{font-family:var(--mono);font-size:22px;font-weight:600;color:#b48cff;font-variant-numeric:tabular-nums}
-.ex .exr{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.ex .exr b{font-family:var(--mono);font-weight:600;color:var(--text)}
-.ex .exr .up,.ex .exv.up{color:var(--buy)} .ex .exr .dn,.ex .exv.dn{color:var(--sell)}
 .pnl .av{color:var(--text)}
 .pnl .av.up{color:var(--buy)} .pnl .av.dn{color:var(--sell)}
 .plan .ph{padding:8px 14px;font-size:12px;color:var(--muted);background:var(--panel2);border-bottom:1px solid var(--line)}
@@ -57,6 +49,13 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 .avail .k{font-size:13px;color:var(--muted)}
 .avail .an{font-size:12px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
 .avail .av{font-family:var(--mono);font-size:28px;font-weight:600;color:var(--sell);font-variant-numeric:tabular-nums;white-space:nowrap}
+.avail.tot{border-left-color:#f5c451}
+.avail.tot .av,.avail.xp .av{color:var(--text)}
+.avail.tot .av.up,.avail.xp .av.up{color:var(--buy)} .avail.tot .av.dn,.avail.xp .av.dn{color:var(--sell)}
+.avail.ex{border-left-color:#b48cff}
+.avail.ex .av{color:#b48cff}
+.avail.ex.xp .av{color:var(--text)}
+.avail.ex.xp .av.up{color:var(--buy)} .avail.ex.xp .av.dn{color:var(--sell)}
 
 .fee{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;color:var(--muted)}
 .fee input{width:72px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);font-family:var(--mono);font-size:14px;font-weight:600;padding:6px 10px;text-align:right}
@@ -178,6 +177,10 @@ h1{font-size:22px;margin:0;text-wrap:balance}
   <button class="tbtn" type="button" id="refresh">새로고침</button>
 </header>
 
+<section class="avail tot" aria-label="총 확정 손익">
+  <div><div class="k">총 확정 손익 (일반 + 기존)</div><div class="an" id="totN"></div></div>
+  <div class="av" id="totV">0원</div>
+</section>
 <div class="top2">
   <section class="avail" aria-label="매도 가능 수량">
     <div class="k">매도 가능 수량</div>
@@ -190,7 +193,18 @@ h1{font-size:22px;margin:0;text-wrap:balance}
     <div class="an" id="lN">먼저 산 것부터 매도와 짝지어 계산</div>
   </section>
 </div>
-<section class="avail ex" id="exbox" aria-label="기존 보유분"></section>
+<div class="top2">
+  <section class="avail ex" aria-label="기존 보유분 되사야 할 수량">
+    <div class="k">기존 보유분 · 되사야 할 수량</div>
+    <div class="av" id="exN">0모</div>
+    <div class="an" id="exA"></div>
+  </section>
+  <section class="avail ex xp" aria-label="기존 보유분 확정 손익">
+    <div class="k">기존 보유분 · 확정 손익</div>
+    <div class="av" id="exR">0원</div>
+    <div class="an" id="exB"></div>
+  </section>
+</div>
 <section class="plan" id="plan" aria-label="팔아야 할 가격"></section>
 
 <section class="tiles" aria-label="요약">
@@ -333,13 +347,8 @@ function paint(){
 }
 
 function paintEx(fr){
-  const el=$('exbox'),ln=$('lN');
-  const base='먼저 산 것부터 매도와 짝지어 계산';
-  if(!exTrades.length){
-    el.innerHTML=`<div class="exh"><div class="k">기존 보유분 (따로 관리)</div></div>`+
-      `<div class="exh" style="margin-top:2px"><div style="font-size:15px;color:var(--muted)">기록 없음</div></div>`+
-      `<div class="exr"><span>시트 구분 칸에 <b>기존매도</b>, <b>기존매수</b>로 적으면 여기에 모입니다</span></div>`;
-    ln.innerHTML=base;return}
+  const sg=n=>(n>0?'+':n<0?'\u2212':'')+won(Math.abs(n))+'원';
+  const cl=n=>n>0?'up':n<0?'dn':'';
   let qs=0,as=0,qb=0,ab=0,xr=0,xm=0;
   const sq=[],bq=[];
   for(const t of exTrades){
@@ -356,19 +365,16 @@ function paintEx(fr){
   }
   xr=Math.round(xr);
   const net=as-Math.round(as*fr),cash=net-ab,rem=qs-qb;
-  const sg=n=>(n>0?'+':n<0?'\u2212':'')+won(Math.abs(n))+'원';
-  const cl=n=>n>0?'up':n<0?'dn':'';
-  const head=rem>0?`되사야 할 수량 <span class="exv">${won(rem)}모</span>`:rem===0?`다 되샀습니다 <span class="exv">0모</span>`:`되산 수량이 ${won(-rem)}모 더 많음`;
   const tot=Math.round(lastReal+xr);
   let lastB=0;for(const t of exTrades)if(t.side==='b')lastB=t.p;
-  let nn=base+`<br>기존 보유분 포함 <b class="${cl(tot)}">${sg(tot)}</b> <span style="opacity:.8">(기존 확정 ${sg(xr)})</span>`;
-  if(rem>0&&lastB){const est=Math.round(lastReal+cash-rem*lastB);nn+=`<br>${won(rem)}모를 ${won(lastB)}원에 되산다고 가정하면 <b class="${cl(est)}">${sg(est)}</b>`}
-  ln.innerHTML=nn;
-  el.innerHTML=`<div class="exh"><div class="k">기존 보유분 (따로 관리)</div></div>`+
-    `<div class="exh" style="margin-top:2px"><div style="font-size:15px;color:var(--text)">${head}</div></div>`+
-    `<div class="exh" style="margin-top:8px"><div class="k">확정 손익 (판 것과 되산 ${won(xm)}모 짝지음)</div><div class="exv ${cl(xr)}" style="font-size:20px">${sg(xr)}</div></div>`+
-    `<div class="exr"><span>판 것 <b>${won(qs)}모</b> · 받은 돈 <b>${won(net)}</b></span><span>되산 것 <b>${won(qb)}모</b> · <b>${won(ab)}</b></span></div>`+
-    `<div class="exr"><span>${rem>0?`아직 되사지 않은 ${won(rem)}모는 되산 뒤에 확정됩니다`:'지금까지 현금 흐름'}</span><b class="${cl(cash)}">${rem>0?'현금 '+sg(cash):sg(cash)}</b></div>`;
+  $('exN').textContent=won(Math.max(rem,0))+'모';
+  $('exA').textContent=!exTrades.length?'기존매도·기존매수로 적으면 모입니다':rem>0?`판 ${won(qs)}모 · 되산 ${won(qb)}모`:rem===0?`다 되샀습니다 (${won(qs)}모)`:`되산 수량이 ${won(-rem)}모 더 많음`;
+  const rEl=$('exR');rEl.textContent=sg(xr);rEl.className='av '+cl(xr);
+  $('exB').innerHTML=!exTrades.length?'':rem>0?`되산 ${won(xm)}모분만 확정<br>남은 ${won(rem)}모는 되산 뒤 확정`:`판 것과 되산 ${won(xm)}모를 짝지음`;
+  const tV=$('totV');tV.textContent=sg(tot);tV.className='av '+cl(tot);
+  let tn=`일반 <b class="${cl(lastReal)}">${sg(Math.round(lastReal))}</b> · 기존 <b class="${cl(xr)}">${sg(xr)}</b>`;
+  if(rem>0&&lastB){const est=Math.round(lastReal+cash-rem*lastB);tn+=`<br>${won(rem)}모를 ${won(lastB)}원에 되사면 합계 <b class="${cl(est)}">${sg(est)}</b>`}
+  $('totN').innerHTML=tn;
 }
 
 function paintLots(){
