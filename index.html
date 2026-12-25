@@ -385,7 +385,7 @@ function paintEx(fr){
   $('epS').textContent=`매도 ${epr.toFixed(1)}%`;$('epB').textContent=`매수 ${(100-epr).toFixed(1)}%`;
   $('exN').textContent=won(Math.max(rem,0))+'모';
   let ea=!exTrades.length?'기존매도·기존매수로 적으면 모입니다':rem>0?`판 ${won(qs)}모 · 되산 ${won(qb)}모`:rem===0?`다 되샀습니다 (${won(qs)}모)`:`되산 수량이 ${won(-rem)}모 더 많음`;
-  if(rem>0&&lastB){const est=Math.round(lastReal+cash-rem*lastB);ea+=`<br>${won(lastB)}원에 되사면 합계 <b class="${cl(est)}">${sg(est)}</b>`}
+  if(rem>0&&lastB){const est=Math.round(xr+sq.reduce((a,l)=>a+l.p*l.q*(1-fr),0)-rem*lastB);ea+=`<br>${won(lastB)}원에 되사면 기존 합계 <b class="${cl(est)}">${sg(est)}</b>`}
   $('exA').innerHTML=ea;
   const rEl=$('exR');rEl.textContent=sg(xr);rEl.className='av '+cl(xr);
   $('exB').innerHTML=!exTrades.length?'':rem>0?`되산 ${won(xm)}모분만 확정<br>남은 ${won(rem)}모는 되산 뒤 확정`:`판 것과 되산 ${won(xm)}모를 짝지음`;
