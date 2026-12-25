@@ -42,7 +42,7 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 .ex .exv{font-family:var(--mono);font-size:22px;font-weight:600;color:#b48cff;font-variant-numeric:tabular-nums}
 .ex .exr{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .ex .exr b{font-family:var(--mono);font-weight:600;color:var(--text)}
-.ex .exr .up{color:var(--buy)} .ex .exr .dn{color:var(--sell)}
+.ex .exr .up,.ex .exv.up{color:var(--buy)} .ex .exr .dn,.ex .exv.dn{color:var(--sell)}
 .pnl .av{color:var(--text)}
 .pnl .av.up{color:var(--buy)} .pnl .av.dn{color:var(--sell)}
 .plan .ph{padding:8px 14px;font-size:12px;color:var(--muted);background:var(--panel2);border-bottom:1px solid var(--line)}
@@ -130,6 +130,7 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 .tr:last-child{border-bottom:0}
 .tr .t{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 .pill{display:inline-block;text-align:center;font-size:12px;font-weight:700;border-radius:6px;padding:2px 0;width:44px}
+.pill.x{width:52px;font-size:11px;background:rgba(180,140,255,.16);color:#b48cff}
 .pill.b{background:rgba(255,90,95,.16);color:var(--buy)} .pill.s{background:rgba(76,141,255,.16);color:var(--sell)}
 .tr .pq{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .tr .am{font-family:var(--mono);color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;text-align:right}
@@ -186,7 +187,7 @@ h1{font-size:22px;margin:0;text-wrap:balance}
   <section class="avail pnl" aria-label="확정 손익">
     <div class="k">확정 손익 (수수료 반영)</div>
     <div class="av" id="lR">0원</div>
-    <div class="an">먼저 산 것부터 매도와 짝지어 계산</div>
+    <div class="an" id="lN">먼저 산 것부터 매도와 짝지어 계산</div>
   </section>
 </div>
 <section class="avail ex" id="exbox" aria-label="기존 보유분"></section>
@@ -227,8 +228,8 @@ const SAMPLE=[
   ['s',84000,10],['s',87000,20],['s',88000,20],['b',80000,20]
 ].map(([side,p,q],i)=>({id:i+1,side,p,q,t:''}));
 
-let trades=[],exTrades=[];
-function setData(list){trades=list.filter(t=>!t.ex).map((t,i)=>({...t,id:i+1}));exTrades=list.filter(t=>t.ex)}
+let trades=[],exTrades=[],allList=[],lastReal=0;
+function setData(list){allList=list.map((t,i)=>({...t,id:i+1}));trades=list.filter(t=>!t.ex).map((t,i)=>({...t,id:i+1}));exTrades=list.filter(t=>t.ex)}
 let desc=true;
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 
@@ -319,32 +320,55 @@ function paint(){
   $('bS').style.width=pr+'%';$('bB').style.width=(100-pr)+'%';
   $('pS').textContent=`매도 ${pr.toFixed(1)}%`;$('pB').textContent=`매수 ${(100-pr).toFixed(1)}%`;
 
-  $('cnt').textContent=trades.length?`${trades.length}건`:'';
+  $('cnt').textContent=allList.length?`${trades.length}건`+(exTrades.length?` · 기존 ${exTrades.length}건`:''):'';
   let cum=0;
-  const withHold=trades.map(t=>{cum+=t.side==='b'?t.q:-t.q;return {...t,cum}});
+  const withHold=allList.map(t=>{if(!t.ex)cum+=t.side==='b'?t.q:-t.q;return {...t,cum}});
   const ordered=desc?[...withHold].reverse():withHold;
-  $('log').innerHTML=trades.length?ordered.map(t=>
-    `<div class="tr"><span class="t">${t.t||'#'+t.id}</span><span class="pill ${t.side}">${t.open?'기존':t.side==='b'?'매수':'매도'}</span>`+
-    `<span class="pq">${won(t.p)}원 × ${won(t.q)}모</span><span class="am">${won(t.p*t.q)}<small>보유 ${won(Math.max(t.cum,0))}모</small></span></div>`
+  $('log').innerHTML=allList.length?ordered.map(t=>
+    `<div class="tr"><span class="t">${t.t||'#'+t.id}</span><span class="pill ${t.ex?'x':t.side}">${t.ex?(t.ex==='s'?'기존매도':'기존매수'):t.open?'기존':t.side==='b'?'매수':'매도'}</span>`+
+    `<span class="pq">${won(t.p)}원 × ${won(t.q)}모</span><span class="am">${won(t.p*t.q)}<small>${t.ex?'기존 보유분':'보유 '+won(Math.max(t.cum,0))+'모'}</small></span></div>`
   ).join(''):'<div class="empty">거래 내역이 비어 있습니다.</div>';
   $('ord').textContent=desc?'최신순':'오래된순';
   $('foot').textContent='기록은 구글시트에서 읽어 옵니다. 거래를 추가하거나 고치려면 시트에서 수정한 뒤 새로고침하세요.';
 }
 
 function paintEx(fr){
-  const el=$('exbox');
-  if(!exTrades.length){el.innerHTML='';return}
-  let qs=0,as=0,qb=0,ab=0;
-  for(const t of exTrades){if(t.side==='s'){qs+=t.q;as+=t.p*t.q}else{qb+=t.q;ab+=t.p*t.q}}
+  const el=$('exbox'),ln=$('lN');
+  const base='먼저 산 것부터 매도와 짝지어 계산';
+  if(!exTrades.length){
+    el.innerHTML=`<div class="exh"><div class="k">기존 보유분 (따로 관리)</div></div>`+
+      `<div class="exh" style="margin-top:2px"><div style="font-size:15px;color:var(--muted)">기록 없음</div></div>`+
+      `<div class="exr"><span>시트 구분 칸에 <b>기존매도</b>, <b>기존매수</b>로 적으면 여기에 모입니다</span></div>`;
+    ln.innerHTML=base;return}
+  let qs=0,as=0,qb=0,ab=0,xr=0,xm=0;
+  const sq=[],bq=[];
+  for(const t of exTrades){
+    if(t.side==='s'){qs+=t.q;as+=t.p*t.q}else{qb+=t.q;ab+=t.p*t.q}
+    // 판 것과 되산 것을 순서대로 짝지어 확정 손익 계산
+    let rest=t.q;const mine=t.side==='s'?bq:sq,other=t.side==='s'?sq:bq;
+    while(rest>0&&mine.length){
+      const l=mine[0],m=Math.min(l.q,rest);
+      const sp=t.side==='s'?t.p:l.p,bp=t.side==='s'?l.p:t.p;
+      xr+=sp*m*(1-fr)-bp*m;xm+=m;l.q-=m;rest-=m;
+      if(!l.q)mine.shift();
+    }
+    if(rest>0)other.push({p:t.p,q:rest});
+  }
+  xr=Math.round(xr);
   const net=as-Math.round(as*fr),cash=net-ab,rem=qs-qb;
   const sg=n=>(n>0?'+':n<0?'\u2212':'')+won(Math.abs(n))+'원';
-  const cls=cash>0?'up':cash<0?'dn':'';
+  const cl=n=>n>0?'up':n<0?'dn':'';
   const head=rem>0?`되사야 할 수량 <span class="exv">${won(rem)}모</span>`:rem===0?`다 되샀습니다 <span class="exv">0모</span>`:`되산 수량이 ${won(-rem)}모 더 많음`;
-  const lbl=rem>0?'지금까지 현금':'이번 사이클 손익';
+  const tot=Math.round(lastReal+xr);
+  let lastB=0;for(const t of exTrades)if(t.side==='b')lastB=t.p;
+  let nn=base+`<br>기존 보유분 포함 <b class="${cl(tot)}">${sg(tot)}</b> <span style="opacity:.8">(기존 확정 ${sg(xr)})</span>`;
+  if(rem>0&&lastB){const est=Math.round(lastReal+cash-rem*lastB);nn+=`<br>${won(rem)}모를 ${won(lastB)}원에 되산다고 가정하면 <b class="${cl(est)}">${sg(est)}</b>`}
+  ln.innerHTML=nn;
   el.innerHTML=`<div class="exh"><div class="k">기존 보유분 (따로 관리)</div></div>`+
     `<div class="exh" style="margin-top:2px"><div style="font-size:15px;color:var(--text)">${head}</div></div>`+
+    `<div class="exh" style="margin-top:8px"><div class="k">확정 손익 (판 것과 되산 ${won(xm)}모 짝지음)</div><div class="exv ${cl(xr)}" style="font-size:20px">${sg(xr)}</div></div>`+
     `<div class="exr"><span>판 것 <b>${won(qs)}모</b> · 받은 돈 <b>${won(net)}</b></span><span>되산 것 <b>${won(qb)}모</b> · <b>${won(ab)}</b></span></div>`+
-    `<div class="exr"><span>${lbl}</span><b class="${cls}">${sg(cash)}</b></div>`;
+    `<div class="exr"><span>${rem>0?`아직 되사지 않은 ${won(rem)}모는 되산 뒤에 확정됩니다`:'지금까지 현금 흐름'}</span><b class="${cl(cash)}">${rem>0?'현금 '+sg(cash):sg(cash)}</b></div>`;
 }
 
 function paintLots(){
@@ -370,7 +394,7 @@ function paintLots(){
     }
     if(need>0)sh.push({p:t.p,q:need});
   }
-  over=sh.reduce((a,l)=>a+l.q,0);
+  over=sh.reduce((a,l)=>a+l.q,0);lastReal=real;
   const g=new Map();let hold=0,cost=0;
   for(const l of inv){g.set(l.p,(g.get(l.p)||0)+l.q);hold+=l.q;cost+=l.p*l.q}
   const sign=n=>(n>0?'+':n<0?'\u2212':'')+won(Math.abs(n));
