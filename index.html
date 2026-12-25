@@ -131,7 +131,9 @@ h1{font-size:22px;margin:0;text-wrap:balance}
 .tr:last-child{border-bottom:0}
 .tr .t{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 .pill{display:inline-block;text-align:center;font-size:12px;font-weight:700;border-radius:6px;padding:2px 0;width:44px}
-.pill.x{width:52px;font-size:11px;background:rgba(180,140,255,.16);color:#b48cff}
+.pill.xs,.pill.xb{width:52px;font-size:11px}
+.pill.xb{background:rgba(180,140,255,.18);color:#b48cff}
+.pill.xs{background:rgba(255,126,182,.18);color:#ff7eb6}
 .pill.b{background:rgba(255,90,95,.16);color:var(--buy)} .pill.s{background:rgba(76,141,255,.16);color:var(--sell)}
 .tr .pq{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .tr .am{font-family:var(--mono);color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;text-align:right}
@@ -344,7 +346,7 @@ function paint(){
   const withHold=allList.map(t=>{if(!t.ex)cum+=t.side==='b'?t.q:-t.q;return {...t,cum}});
   const ordered=desc?[...withHold].reverse():withHold;
   $('log').innerHTML=allList.length?ordered.map(t=>
-    `<div class="tr"><span class="t">${t.t||'#'+t.id}</span><span class="pill ${t.ex?'x':t.side}">${t.ex?(t.ex==='s'?'기존매도':'기존매수'):t.open?'기존':t.side==='b'?'매수':'매도'}</span>`+
+    `<div class="tr"><span class="t">${t.t||'#'+t.id}</span><span class="pill ${t.ex?'x'+t.ex:t.side}">${t.ex?(t.ex==='s'?'기존매도':'기존매수'):t.open?'기존':t.side==='b'?'매수':'매도'}</span>`+
     `<span class="pq">${won(t.p)}원 × ${won(t.q)}모</span><span class="am">${won(t.p*t.q)}<small>${t.ex?'기존 보유분':'보유 '+won(Math.max(t.cum,0))+'모'}</small></span></div>`
   ).join(''):'<div class="empty">거래 내역이 비어 있습니다.</div>';
   $('ord').textContent=desc?'최신순':'오래된순';
